@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 const ROYGBV: &[char] = &['r', 'o', 'y', 'g', 'b', 'v'];
 
 fn dist(at: char, to: char) -> i32 {
@@ -18,14 +16,6 @@ fn dist(at: char, to: char) -> i32 {
     diff
 }
 
-fn to_counts(s: &str) -> HashMap<char, i32> {
-    let mut counts = HashMap::new();
-    s.trim().chars().for_each(|id| {
-        counts.entry(id).and_modify(|c| *c += 1).or_insert(1);
-    });
-    counts
-}
-
 pub fn part1(s: &str) -> String {
     let res = s.trim().chars().fold(('r', 0), |(prev, total), next| {
         (next, total + dist(prev, next))
@@ -34,36 +24,12 @@ pub fn part1(s: &str) -> String {
 }
 
 pub fn part2(s: &str) -> String {
-    // try greedy? look at what's left and always take biggest?
-    let mut counts = to_counts(s);
-    let n = counts.iter().fold(0, |acc, (_, &v)| acc + v);
-    let mut total_len = 0;
-    let mut prev = 'r';
-
-    for i in 0..n {
-        // check for furthest step in order?
-        // if i'm at prev, what is furthest step:
-        // (prev + 6) % 6
-        // what is one closer?
-        // (prev + 5) % 6 ...
-        let prev_i = ROYGBV
-            .iter()
-            .position(|c| *c == prev)
-            .expect("unexpected instr");
-        for j in (1..=6).rev() {
-            let best_i = (prev_i + j) % 6;
-            let best = ROYGBV[best_i];
-            if let Some(k) = counts.get(&best) {
-                if *k > 0 {
-                    counts.insert(best, k - 1);
-                    total_len += dist(prev, best);
-                    prev = best;
-                    break;
-                }
-            }
-        }
-    }
-    return format!("Part 2: {}", total_len);
+    let mut instr: Vec<char> = s.trim().chars().collect();
+    instr.sort_by_key(|&a| -dist('r', a));
+    let res = instr.into_iter().fold(('r', 0), |(prev, total), next| {
+        (next, total + dist(prev, next))
+    });
+    return format!("Part 2: {}", res.1);
 }
 
 #[cfg(test)]
