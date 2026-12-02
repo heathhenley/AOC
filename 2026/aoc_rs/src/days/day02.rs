@@ -1,3 +1,5 @@
+use std::cmp::Reverse;
+
 const ROYGBV: &[char] = &['r', 'o', 'y', 'g', 'b', 'v'];
 
 fn dist(at: char, to: char) -> i32 {
@@ -9,27 +11,27 @@ fn dist(at: char, to: char) -> i32 {
         .iter()
         .position(|&c| c == to)
         .expect("unexpected instr") as i32;
-    let diff = i_to - i_at;
-    if diff <= 0 {
-        return diff + 6;
-    }
-    diff
+    (i_to - i_at - 1).rem_euclid(6) + 1
+}
+
+fn total_distance(inst: impl IntoIterator<Item = char>) -> i32 {
+    inst.into_iter()
+        .scan('r', |prev, next| {
+            let d = dist(*prev, next);
+            *prev = next;
+            Some(d)
+        })
+        .sum()
 }
 
 pub fn part1(s: &str) -> String {
-    let res = s.trim().chars().fold(('r', 0), |(prev, total), next| {
-        (next, total + dist(prev, next))
-    });
-    return format!("Part 1: {}", res.1);
+    return format!("Part 1: {}", total_distance(s.trim().chars()));
 }
 
 pub fn part2(s: &str) -> String {
     let mut instr: Vec<char> = s.trim().chars().collect();
-    instr.sort_by_key(|&a| -dist('r', a));
-    let res = instr.into_iter().fold(('r', 0), |(prev, total), next| {
-        (next, total + dist(prev, next))
-    });
-    return format!("Part 2: {}", res.1);
+    instr.sort_by_key(|&a| Reverse(dist('r', a)));
+    return format!("Part 2: {}", total_distance(instr));
 }
 
 #[cfg(test)]
