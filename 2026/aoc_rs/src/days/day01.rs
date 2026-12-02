@@ -6,7 +6,7 @@ fn input_to_counts(s: &str) -> Vec<(i32, i32)> {
         .lines()
         .map(|line| line.trim().parse::<i32>().expect("should be int"))
         .for_each(|id| {
-            counts.entry(id).and_modify(|c| *c += 1).or_insert(1);
+            *counts.entry(id).or_insert(0) += 1;
         });
     counts.into_iter().collect()
 }
@@ -14,15 +14,15 @@ fn input_to_counts(s: &str) -> Vec<(i32, i32)> {
 pub fn part1(s: &str) -> String {
     let mut counts_v = input_to_counts(s);
     counts_v.sort_by_key(|&(_, b)| -b);
-    let res = counts_v[0..3].iter().fold(1, |prod, &(k, _)| k * prod);
+    let res: i32 = counts_v[0..3].iter().map(|&(id, _)| id).product();
     return format!("Part 1: {}", res);
 }
 
 pub fn part2(s: &str) -> String {
     let mut counts_v = input_to_counts(s);
     counts_v.sort_by_key(|&(_, b)| b);
-    let (a, b, c) = (counts_v[0].0, counts_v[1].0, counts_v[2].0);
-    return format!("Part 2: {}", a * b * c);
+    let res: i32 = counts_v[0..3].iter().map(|&(id, _)| id).product();
+    return format!("Part 2: {}", res);
 }
 
 #[cfg(test)]
