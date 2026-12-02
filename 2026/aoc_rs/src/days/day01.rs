@@ -14,8 +14,8 @@ fn input_to_counts(s: &str) -> Vec<(i32, i32)> {
 pub fn part1(s: &str) -> String {
     let mut counts_v = input_to_counts(s);
     counts_v.sort_by_key(|&(_, b)| -b);
-    let (a, b, c) = (counts_v[0].0, counts_v[1].0, counts_v[2].0);
-    return format!("Part 1: {}", a * b * c);
+    let res = counts_v[0..3].iter().fold(1, |prod, &(k, _)| k * prod);
+    return format!("Part 1: {}", res);
 }
 
 pub fn part2(s: &str) -> String {
