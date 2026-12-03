@@ -33,19 +33,13 @@ fn square_bors(
 
 pub fn part1(s: &str) -> String {
     let mut squares = 0;
-    // read in grid
     let grid = to_grid(s);
-    // loop over
     let (nr, nc) = (grid.len(), grid[0].len());
     for r in 0..nr {
         for c in 0..nc {
             if grid[r][c] != '#' {
                 continue;
             }
-            // take each # as top left corner
-            //  -- check each # on its row, if the # is x away,
-            //     down (x, 0) and (x, x) from og should be # for
-            //     it to be part of a square, incr
             for sz in 1..=nc {
                 let is_square = square_bors((r, c), sz, nr, nc)
                     .filter(|&(sqr_r, sqr_c)| grid[sqr_r][sqr_c] == '#')
@@ -60,8 +54,13 @@ pub fn part1(s: &str) -> String {
     return format!("Part 1: {}", squares);
 }
 
-pub fn part2(_: &str) -> String {
-    return format!("Part 2: {}", 0);
+pub fn part2(s: &str) -> String {
+    // Part 2
+    // - figure out how to rotate then same check basically?
+    // - so how many squares with 'top left' corner at this point (w/ any rotation)
+    // - maybe need to store distances, try to walk loop from each with constant dist?
+    let mut squares = 0;
+    return format!("Part 2: {}", squares);
 }
 
 #[cfg(test)]
@@ -103,6 +102,58 @@ mod tests {
                 #####"
             ),
             "Part 1: 30"
+        );
+    }
+
+    #[test]
+    fn p2_ex1() {
+        assert_eq!(
+            part2(
+                "
+            #...#
+            .....
+            .....
+            .....
+            #...#"
+            ),
+            "Part 2: 1"
+        );
+
+        assert_eq!(
+            part2(
+                "
+                .#...
+                ....#
+                .....
+                #....
+                ...#."
+            ),
+            "Part 2: 1"
+        );
+
+        assert_eq!(
+            part2(
+                "
+            ..#..
+            .....
+            #...#
+            .....
+            ..#.."
+            ),
+            "Part 2: 1"
+        );
+
+        assert_eq!(
+            part2(
+                "..#....
+                ....#..
+                .#....#
+                ...#...
+                #....#.
+                ..#....
+                ....#.."
+            ),
+            "Part 2: 6"
         );
     }
 }
