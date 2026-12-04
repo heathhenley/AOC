@@ -17,12 +17,13 @@ fn solve_barcode(barcode: &str) -> i32 {
                 continue;
             }
             matches = false;
+            break;
         }
         if matches {
             return i as i32;
         }
     }
-    0
+    unreachable!("it was impossible to match input:\n{barcode}");
 }
 
 pub fn part1(s: &str) -> String {
@@ -35,11 +36,8 @@ pub fn part1(s: &str) -> String {
 }
 
 pub fn part2(s: &str) -> String {
-    let s = s
-        .trim()
-        .lines()
-        .fold("".to_string(), |acc, line| format!("{}{}", acc, line.trim()));
-    return format!("Part 2: {}", solve_barcode(s.as_str()));
+    let barcode = s.split_whitespace().collect::<String>();
+    return format!("Part 2: {}", solve_barcode(barcode.as_str()));
 }
 
 #[cfg(test)]
