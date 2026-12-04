@@ -3,22 +3,17 @@ fn solve_barcode(barcode: &str) -> i32 {
     for i in 1..=n {
         let (first, rest) = barcode.split_at(i);
         let mut sub: Vec<char> = first.chars().collect();
-        let mut matches = true;
-        for (j, ch) in rest.chars().enumerate() {
-            let s_idx = j % i;
+        let matches = rest.chars().enumerate().all(|(j, ch)| {
+            let ch_in_sub = &mut sub[j % i];
             if ch == '?' {
-                continue;
+                true
+            } else if *ch_in_sub == '?' {
+                *ch_in_sub = ch;
+                true
+            } else {
+                *ch_in_sub == ch
             }
-            if sub[s_idx] == ch {
-                continue;
-            }
-            if sub[s_idx] == '?' {
-                sub[s_idx] = ch;
-                continue;
-            }
-            matches = false;
-            break;
-        }
+        });
         if matches {
             return i as i32;
         }
