@@ -5,6 +5,14 @@ fn to_grid(s: &str) -> Vec<Vec<char>> {
         .collect()
 }
 
+fn get_trees(grid: &Vec<Vec<char>>) -> impl Iterator<Item = (usize, usize)> {
+    grid.iter().enumerate().flat_map(|(r, row)| {
+        row.iter()
+            .enumerate()
+            .filter_map(move |(c, ch)| (*ch == '#').then_some((r, c)))
+    })
+}
+
 fn squarewalk(
     start: (usize, usize),
     (dr, dc): (isize, isize), // delta from tl to tr
@@ -27,28 +35,23 @@ fn squarewalk(
 fn count_squares(grid: &Vec<Vec<char>>, allow_rotations: bool) -> i32 {
     let mut squares = 0;
     let (nr, nc) = (grid.len(), grid[0].len());
-    for r in 0..nr {
-        for c in 0..nc {
-            if grid[r][c] != '#' {
+    let trees: Vec<(usize, usize)> = get_trees(grid).collect();
+
+    for (i, &(r, c)) in trees.iter().enumerate() {
+        for &(rr, cc) in &trees[i + 1..] {
+            if rr < r || cc <= c {
                 continue;
             }
-            for rr in r..nr {
-                for cc in c + 1..nc {
-                    if grid[rr][cc] != '#' {
-                        continue;
-                    }
-                    let (dr, dc) = (rr as isize - r as isize, cc as isize - c as isize);
-                    let is_square = squarewalk((r, c), (dr, dc), nr, nc)
-                        .filter(|&(sqr_r, sqr_c)| grid[sqr_r][sqr_c] == '#')
-                        .count()
-                        == 3;
-                    if is_square {
-                        squares += 1;
-                    }
-                }
-                if !allow_rotations {
-                    break;
-                }
+            if !allow_rotations && rr != r {
+                break;
+            }
+            let (dr, dc) = (rr as isize - r as isize, cc as isize - c as isize);
+            let is_square = squarewalk((r, c), (dr, dc), nr, nc)
+                .filter(|&(sqr_r, sqr_c)| grid[sqr_r][sqr_c] == '#')
+                .count()
+                == 3;
+            if is_square {
+                squares += 1;
             }
         }
     }
