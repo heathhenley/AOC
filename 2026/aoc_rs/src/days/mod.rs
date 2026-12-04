@@ -10,4 +10,4 @@ macro_rules! days {
     };
 }
 
-days!(day01, day02, day03);
+days!(day01, day02, day03, day04);
