@@ -14,4 +14,9 @@ mod tests {
     fn p1_ex1() {
         assert_eq!(part1(""), "Part 1: 0");
     }
+
+    #[test]
+    fn p2_ex1() {
+        assert_eq!(part2(""), "Part 2: 0");
+    }
 }
