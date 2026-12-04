@@ -24,44 +24,14 @@ fn squarewalk(
         })
 }
 
-pub fn part1(s: &str) -> String {
+fn count_squares(grid: &Vec<Vec<char>>, allow_rotations: bool) -> i32 {
     let mut squares = 0;
-    let grid = to_grid(s);
     let (nr, nc) = (grid.len(), grid[0].len());
     for r in 0..nr {
         for c in 0..nc {
             if grid[r][c] != '#' {
                 continue;
             }
-            for cc in c + 1..nc {
-                if grid[r][cc] != '#' {
-                    continue;
-                }
-                let (dr, dc) = (r as isize - r as isize, cc as isize - c as isize);
-                let is_square = squarewalk((r, c), (dr, dc), nr, nc)
-                    .filter(|&(sqr_r, sqr_c)| grid[sqr_r][sqr_c] == '#')
-                    .count()
-                    == 3;
-                if is_square {
-                    squares += 1;
-                }
-            }
-        }
-    }
-    return format!("Part 1: {}", squares);
-}
-
-pub fn part2(s: &str) -> String {
-    let mut squares = 0;
-    let grid = to_grid(s);
-
-    let (nr, nc) = (grid.len(), grid[0].len());
-    for r in 0..nr {
-        for c in 0..nc {
-            if grid[r][c] != '#' {
-                continue;
-            }
-            // find all right of it, can be in the same row or below
             for rr in r..nr {
                 for cc in c + 1..nc {
                     if grid[rr][cc] != '#' {
@@ -76,10 +46,23 @@ pub fn part2(s: &str) -> String {
                         squares += 1;
                     }
                 }
+                if !allow_rotations {
+                    break;
+                }
             }
         }
     }
-    return format!("Part 2: {}", squares);
+    squares
+}
+
+pub fn part1(s: &str) -> String {
+    let grid = to_grid(s);
+    return format!("Part 1: {}", count_squares(&grid, false));
+}
+
+pub fn part2(s: &str) -> String {
+    let grid = to_grid(s);
+    return format!("Part 2: {}", count_squares(&grid, true));
 }
 
 #[cfg(test)]
