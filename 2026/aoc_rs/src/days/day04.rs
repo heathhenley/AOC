@@ -5,13 +5,13 @@ fn solve_barcode(barcode: &str) -> i32 {
         let mut sub: Vec<char> = first.chars().collect();
         let matches = rest.chars().enumerate().all(|(j, ch)| {
             let ch_in_sub = &mut sub[j % i];
-            if ch == '?' {
-                true
-            } else if *ch_in_sub == '?' {
-                *ch_in_sub = ch;
-                true
-            } else {
-                *ch_in_sub == ch
+            match (*ch_in_sub, ch) {
+                (_, '?') => true,
+                ('?', ch_b) => {
+                    *ch_in_sub = ch_b;
+                    true
+                }
+                (ch_a, ch_b) => ch_a == ch_b,
             }
         });
         if matches {
