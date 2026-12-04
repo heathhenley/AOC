@@ -34,8 +34,12 @@ pub fn part1(s: &str) -> String {
     return format!("Part 1: {}", total);
 }
 
-pub fn part2(_: &str) -> String {
-    return format!("Part 2: {}", 0);
+pub fn part2(s: &str) -> String {
+    let s = s
+        .trim()
+        .lines()
+        .fold("".to_string(), |acc, line| format!("{}{}", acc, line.trim()));
+    return format!("Part 2: {}", solve_barcode(s.as_str()));
 }
 
 #[cfg(test)]
@@ -75,6 +79,25 @@ mod tests {
 
     #[test]
     fn p2_ex1() {
-        assert_eq!(part2(""), "Part 2: 0");
+        assert_eq!(
+            part2(
+                "
+            rro??
+            ?g
+            ?g???
+            ??r?????
+            ??g?
+            ??
+            yy?v?o
+            ???v
+            b?g??
+            ?y??v?or
+            ????r?o
+            ??
+            ?????
+            ?r??v?r"
+            ),
+            "Part 2: 16"
+        );
     }
 }
