@@ -48,20 +48,12 @@ fn apply(button: &Button, current: i32) -> i32 {
             s.replace(a.as_str(), b.as_str()).parse().unwrap()
         }
         Button::Octal => format!("{current:o}").parse().unwrap(),
-        Button::BackSpace => {
-            let s = format!("{current}");
-            let n = s.len();
-            if n == 1 {
-                return 0;
-            }
-            s[..n - 1].parse().unwrap()
-        }
+        Button::BackSpace => current / 10,
     }
 }
 
 fn check_digits(n: i32) -> bool {
-    // todo switch to math verison
-    format!("{n}").as_str().len() <= 4
+    (0..10_000).contains(&n)
 }
 
 fn dfs(current: i32, n: i32, buttons: &[Button], seen: &mut HashSet<i32>) {
@@ -139,6 +131,9 @@ mod tests {
 
     #[test]
     fn p2_ex1() {
-        assert_eq!(part2("[9] [*9] [/2] [1->9] [oct] [bksp]"), "Part 2: 35332647");
+        assert_eq!(
+            part2("[9] [*9] [/2] [1->9] [oct] [bksp]"),
+            "Part 2: 35332647"
+        );
     }
 }
