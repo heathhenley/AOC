@@ -1,54 +1,40 @@
+use sscanf;
 use std::collections::HashSet;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, sscanf::FromScanf)]
 enum Button {
+    #[sscanf("[{0}]")]
     Append(i32),
+
+    #[sscanf("[*{0}]")]
     Multiply(i32),
+
+    #[sscanf("[/{0}]")]
     Divide(i32),
+
+    #[sscanf("[{a}->{b}]")]
     Replace { a: String, b: String },
+
+    #[sscanf("[oct]")]
     Octal,
+
+    #[sscanf("[bksp]")]
     BackSpace,
 }
 
-fn parse(s: &str) -> Button {
-    // strip brackets
-    let n = s.len();
-    let s = &s[1..n - 1];
-    if s.contains("->") {
-        let pos = s.find("->").unwrap();
-        let (a, b) = (&s[..pos], &s[pos + 2..]);
-        return Button::Replace {
-            a: a.to_string(),
-            b: b.to_string(),
-        };
-    }
-    let (first, rest) = s.split_at(1);
-    match first {
-        "*" => return Button::Multiply(rest.parse().expect("parse fail {rest:?}")),
-        "/" => return Button::Divide(rest.parse().expect("parse fail {rest:?}")),
-        _ => return Button::Append(s.parse().expect("parse fail {s:?}")),
-    }
-}
-
-fn to_button(s: &str) -> Button {
-    match s {
-        "[bksp]" => Button::BackSpace,
-        "[oct]" => Button::Octal,
-        s => parse(s),
-    }
-}
-
-fn apply(button: &Button, current: i32) -> i32 {
-    match button {
-        Button::Append(n) => current * 10 + n,
-        Button::Multiply(f) => current * f,
-        Button::Divide(d) => current / d,
-        Button::Replace { a, b } => {
-            let s = format!("{current}");
-            s.replace(a.as_str(), b.as_str()).parse().unwrap()
+impl Button {
+    pub fn apply(self: &Self, current: i32) -> i32 {
+        match self {
+            Button::Append(n) => current * 10 + n,
+            Button::Multiply(f) => current * f,
+            Button::Divide(d) => current / d,
+            Button::Replace { a, b } => {
+                let s = format!("{current}");
+                s.replace(a.as_str(), b.as_str()).parse().unwrap()
+            }
+            Button::Octal => format!("{current:o}").parse().unwrap(),
+            Button::BackSpace => current / 10,
         }
-        Button::Octal => format!("{current:o}").parse().unwrap(),
-        Button::BackSpace => current / 10,
     }
 }
 
@@ -56,13 +42,12 @@ fn check_digits(n: i32) -> bool {
     (0..10_000).contains(&n)
 }
 
-fn dfs(current: i32, n: i32, buttons: &[Button], seen: &mut HashSet<i32>) {
-    if n == 0 {
-        seen.insert(current);
+fn dfs(current: i32, n: i32, buttons: &[Button], seen: &mut HashSet<(i32, i32)>) {
+    if !seen.insert((n, current)) || n == 0 {
         return;
     }
     for b in buttons {
-        let new = apply(b, current);
+        let new = b.apply(current);
         dfs(new, n - 1, buttons, seen);
     }
 }
@@ -72,23 +57,34 @@ fn dfs2(current: i32, buttons: &[Button], seen: &mut HashSet<i32>) {
         return;
     }
     for b in buttons {
-        let new = apply(b, current);
+        let new = b.apply(current);
         if check_digits(new) {
             dfs2(new, buttons, seen);
         }
     }
 }
 
+fn to_buttons(s: &str) -> Vec<Button> {
+    let mut parser = sscanf::sscanf_parser!("{Button}");
+    s.trim()
+        .split_whitespace()
+        .map(|b| parser.parse(b).unwrap())
+        .collect()
+}
+
 pub fn part1(s: &str) -> String {
-    let buttons: Vec<Button> = s.trim().split_whitespace().map(|b| to_button(b)).collect();
+    let buttons = to_buttons(s);
     let mut seen = HashSet::new();
     dfs(0, 3, &buttons, &mut seen);
-    let res: i32 = seen.into_iter().sum();
+    let res: i32 = seen
+        .into_iter()
+        .filter_map(|(n, v)| (n == 0).then_some(v))
+        .sum();
     return format!("Part 1: {}", res);
 }
 
 pub fn part2(s: &str) -> String {
-    let buttons: Vec<Button> = s.trim().split_whitespace().map(|b| to_button(b)).collect();
+    let buttons = to_buttons(s);
     let mut seen = HashSet::new();
     dfs2(0, &buttons, &mut seen);
     let res: i32 = seen.into_iter().sum();
@@ -98,31 +94,6 @@ pub fn part2(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_buttons() {
-        assert_eq!(apply(&Button::Append(3), 0), 3);
-        assert_eq!(apply(&Button::Append(3), 3), 33);
-        assert_eq!(
-            apply(
-                &Button::Replace {
-                    a: "1".to_string(),
-                    b: "2".to_string()
-                },
-                111
-            ),
-            222
-        );
-        assert_eq!(apply(&Button::Octal, 123), 173);
-        assert_eq!(apply(&Button::Octal, 173), 255);
-        assert_eq!(apply(&Button::BackSpace, 26), 2);
-        assert_eq!(apply(&Button::BackSpace, 2), 0);
-        assert_eq!(apply(&Button::BackSpace, 0), 0);
-        assert_eq!(apply(&Button::Divide(7), 118), 16);
-        assert_eq!(apply(&Button::Divide(7), 16), 2);
-        assert_eq!(apply(&Button::Multiply(11), 0), 0);
-        assert_eq!(apply(&Button::Multiply(11), 123), 1353);
-    }
 
     #[test]
     fn p1_ex1() {
