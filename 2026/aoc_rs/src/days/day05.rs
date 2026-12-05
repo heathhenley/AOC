@@ -59,6 +59,11 @@ fn apply(button: &Button, current: i32) -> i32 {
     }
 }
 
+fn check_digits(n: i32) -> bool {
+    // todo switch to math verison
+    format!("{n}").as_str().len() <= 4
+}
+
 fn dfs(current: i32, n: i32, buttons: &[Button], seen: &mut HashSet<i32>) {
     if n == 0 {
         seen.insert(current);
@@ -70,6 +75,18 @@ fn dfs(current: i32, n: i32, buttons: &[Button], seen: &mut HashSet<i32>) {
     }
 }
 
+fn dfs2(current: i32, buttons: &[Button], seen: &mut HashSet<i32>) {
+    if !seen.insert(current) {
+        return;
+    }
+    for b in buttons {
+        let new = apply(b, current);
+        if check_digits(new) {
+            dfs2(new, buttons, seen);
+        }
+    }
+}
+
 pub fn part1(s: &str) -> String {
     let buttons: Vec<Button> = s.trim().split_whitespace().map(|b| to_button(b)).collect();
     let mut seen = HashSet::new();
@@ -78,8 +95,12 @@ pub fn part1(s: &str) -> String {
     return format!("Part 1: {}", res);
 }
 
-pub fn part2(_: &str) -> String {
-    return format!("Part 2: {}", 0);
+pub fn part2(s: &str) -> String {
+    let buttons: Vec<Button> = s.trim().split_whitespace().map(|b| to_button(b)).collect();
+    let mut seen = HashSet::new();
+    dfs2(0, &buttons, &mut seen);
+    let res: i32 = seen.into_iter().sum();
+    return format!("Part 2: {}", res);
 }
 
 #[cfg(test)]
@@ -118,6 +139,6 @@ mod tests {
 
     #[test]
     fn p2_ex1() {
-        assert_eq!(part2(""), "Part 2: 0");
+        assert_eq!(part2("[9] [*9] [/2] [1->9] [oct] [bksp]"), "Part 2: 35332647");
     }
 }
