@@ -1,5 +1,7 @@
 use sscanf;
-use std::collections::HashSet;
+use std::{collections::HashSet, ops::ControlFlow};
+
+use crate::util;
 
 #[derive(Debug, Clone, sscanf::FromScanf)]
 enum Button {
@@ -38,32 +40,6 @@ impl Button {
     }
 }
 
-fn check_digits(n: i32) -> bool {
-    (0..10_000).contains(&n)
-}
-
-fn dfs(current: i32, n: i32, buttons: &[Button], seen: &mut HashSet<(i32, i32)>) {
-    if !seen.insert((n, current)) || n == 0 {
-        return;
-    }
-    for b in buttons {
-        let new = b.apply(current);
-        dfs(new, n - 1, buttons, seen);
-    }
-}
-
-fn dfs2(current: i32, buttons: &[Button], seen: &mut HashSet<i32>) {
-    if !seen.insert(current) {
-        return;
-    }
-    for b in buttons {
-        let new = b.apply(current);
-        if check_digits(new) {
-            dfs2(new, buttons, seen);
-        }
-    }
-}
-
 fn to_buttons(s: &str) -> Vec<Button> {
     let mut parser = sscanf::sscanf_parser!("{Button}");
     s.trim()
@@ -75,20 +51,41 @@ fn to_buttons(s: &str) -> Vec<Button> {
 pub fn part1(s: &str) -> String {
     let buttons = to_buttons(s);
     let mut seen = HashSet::new();
-    dfs(0, 3, &buttons, &mut seen);
-    let res: i32 = seen
-        .into_iter()
-        .filter_map(|(n, v)| (n == 0).then_some(v))
-        .sum();
-    return format!("Part 1: {}", res);
+    let _ = util::search::dfs(
+        (0, 0),
+        |&(num, presses)| {
+            buttons
+                .iter()
+                .filter(move |_| presses < 3)
+                .map(move |b| (b.apply(num), presses + 1))
+        },
+        |&(num, presses), _| {
+            if presses == 3 {
+                seen.insert(num);
+            }
+            ControlFlow::Continue::<()>(())
+        },
+    );
+    return format!("Part 1: {}", seen.into_iter().sum::<i32>());
 }
 
 pub fn part2(s: &str) -> String {
     let buttons = to_buttons(s);
     let mut seen = HashSet::new();
-    dfs2(0, &buttons, &mut seen);
-    let res: i32 = seen.into_iter().sum();
-    return format!("Part 2: {}", res);
+    let _ = util::search::dfs(
+        0,
+        |&num| {
+            buttons.iter().filter_map(move |b| {
+                let new = b.apply(num);
+                (new < 10_000).then_some(new)
+            })
+        },
+        |&num, _| {
+            seen.insert(num);
+            ControlFlow::Continue::<()>(())
+        },
+    );
+    return format!("Part 2: {}", seen.into_iter().sum::<i32>());
 }
 
 #[cfg(test)]
