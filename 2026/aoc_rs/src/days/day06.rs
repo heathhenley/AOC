@@ -112,6 +112,9 @@ fn part2_internal(s: &str, coords: &[(i32, i32)], target: i32) -> String {
     let mut result = HashSet::new();
 
     // gross but I solved first time around but just visually inspecting this output 🤷‍♂️
+    // and...looking at it more i literally just got lucky as there are still multiple
+    // that pass the neighbor checks (have a valid grid pos for all neighbors the right dist
+    // from all anchors).. tbd going to fix
     for &(x, y) in res.iter() {
         let grid_neighbors =
             HashSet::from([(0, 1), (1, 0), (-1, 0), (0, -1)].map(|(dx, dy)| (x + dx, y + dy)));
