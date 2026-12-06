@@ -1,6 +1,4 @@
-use std::{
-    collections::{HashMap, HashSet, VecDeque},
-};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 fn to_graph(s: &str) -> HashMap<i32, HashSet<i32>> {
     let mut graph: HashMap<i32, HashSet<i32>> = HashMap::new();
@@ -19,36 +17,30 @@ fn to_graph(s: &str) -> HashMap<i32, HashSet<i32>> {
 
 fn max_dist_bfs(graph: &HashMap<i32, HashSet<i32>>, start: i32) -> i32 {
     let mut seen = HashSet::new();
-    let mut queue = VecDeque::new(); 
+    let mut queue = VecDeque::new();
     queue.push_back((start, 0));
     seen.insert(start);
     let mut max_depth = 0;
-    
+
     while !queue.is_empty() {
-       let (node, depth) = queue.pop_front().unwrap(); 
-       max_depth = max_depth.max(depth);
-       for &neighbor in &graph[&node] {
-           if seen.insert(neighbor) {
-               queue.push_back((neighbor, depth + 1));
-           }
-       }
+        let (node, depth) = queue.pop_front().unwrap();
+        max_depth = max_depth.max(depth);
+        for &neighbor in &graph[&node] {
+            if seen.insert(neighbor) {
+                queue.push_back((neighbor, depth + 1));
+            }
+        }
     }
     max_depth
 }
 
 pub fn part1(s: &str) -> String {
     let graph = to_graph(s);
-    // going to try based on this: https://mathworld.wolfram.com/GraphCenter.html
-    // from old fashioned google search
-    // - need to compute the distance between each pair of nodes - max distance
-    //   for a given node to any other is the eccentricity
-    // - center node should have min eccentricity
-    // - actually can probably just bfs from each node and take longest distance found?
-    let mut max_dists: Vec<(i32, i32)> = graph.keys().map(|&id| {
-      (id, max_dist_bfs(&graph, id)) 
-    }).collect();
-    max_dists.sort_by_key(|&(_, d)| d );
-    return format!("Part 1: {}", max_dists[0].0);
+    let id = graph
+        .keys()
+        .map(|&id| (id, max_dist_bfs(&graph, id)))
+        .min_by_key(|&(_, d)| d).unwrap().0;
+    return format!("Part 1: {}", id);
 }
 
 pub fn part2(_: &str) -> String {
