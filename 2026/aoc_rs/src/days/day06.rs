@@ -111,14 +111,16 @@ fn all_possible_spots(
 
 fn valid_pos(
     id: i32,
-    pos: (i32, i32),
+    trial_pos: (i32, i32),
     graph: &HashMap<i32, HashSet<i32>>,
     candidates: &HashMap<i32, HashSet<(i32, i32)>>,
 ) -> bool {
     // all graph neighbors need to have an option in cand pos
-    graph[&id]
-        .iter()
-        .all(|neighbor| candidates[neighbor].iter().any(|&p| manhattan(pos, p) == 1))
+    graph[&id].iter().all(|neighbor| {
+        candidates[neighbor]
+            .iter()
+            .any(|&p| manhattan(trial_pos, p) == 1)
+    })
 }
 
 fn part2_internal(s: &str, coords: &[(i32, i32)], target: i32) -> String {
@@ -130,7 +132,8 @@ fn part2_internal(s: &str, coords: &[(i32, i32)], target: i32) -> String {
     // all possible grid spotes for all grids
     let mut candidates = all_possible_spots(&d1, &d2, &d3, coords);
 
-    while candidates[&target].len() > 1 {
+    loop {
+        let before = candidates.values().filter(|ps| ps.len() == 1).count();
         // eliminate invalid positions
         for &id in graph.keys() {
             // trim
@@ -141,12 +144,16 @@ fn part2_internal(s: &str, coords: &[(i32, i32)], target: i32) -> String {
                 .collect();
             candidates.insert(id, valid_pos);
         }
-        /*println!(
-            "Already determined: {}",
-            candidates.values().filter(|ps| ps.len() == 1).count()
-        );
-        println!("Target candidates: {:?}", candidates[&target]);
-        */
+        let after = candidates.values().filter(|ps| ps.len() == 1).count();
+
+        if before == after {
+            break;
+        }
+    }
+    if candidates[&target].len() > 1 {
+        let c = &candidates[&target];
+        println!("target candidates: {c:?}");
+        panic!("not enough info to target actual position");
     }
     let res = candidates[&target].iter().next().unwrap();
     return format!("Part 2: {},{}", res.0, res.1);
