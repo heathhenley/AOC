@@ -130,14 +130,8 @@ fn part2_internal(s: &str, coords: &[(i32, i32)], target: i32) -> String {
     // all possible grid spotes for all grids
     let mut candidates = all_possible_spots(&d1, &d2, &d3, coords);
 
-    println!("Total nodes: {}", candidates.len());
-    println!(
-        "Already determined: {}",
-        candidates.values().filter(|ps| ps.len() == 1).count()
-    );
-    println!("Target candidates: {:?}", candidates[&target]);
     while candidates[&target].len() > 1 {
-        // eliminate invalid
+        // eliminate invalid positions
         for &id in graph.keys() {
             // trim
             let valid_pos: HashSet<_> = candidates[&id]
@@ -147,14 +141,15 @@ fn part2_internal(s: &str, coords: &[(i32, i32)], target: i32) -> String {
                 .collect();
             candidates.insert(id, valid_pos);
         }
-        println!(
+        /*println!(
             "Already determined: {}",
             candidates.values().filter(|ps| ps.len() == 1).count()
         );
         println!("Target candidates: {:?}", candidates[&target]);
+        */
     }
-
-    return format!("Part 2: {},{}", 0, 0);
+    let res = candidates[&target].iter().next().unwrap();
+    return format!("Part 2: {},{}", res.0, res.1);
 }
 
 pub fn part2(s: &str) -> String {
