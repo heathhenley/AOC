@@ -34,23 +34,23 @@ fn max_dist_bfs(graph: &HashMap<i32, HashSet<i32>>, start: i32) -> i32 {
     max_depth
 }
 
-fn dist_bfs(graph: &HashMap<i32, HashSet<i32>>, start: i32, end: i32) -> Option<i32> {
+fn all_dists(graph: &HashMap<i32, HashSet<i32>>, start: i32) -> HashMap<i32, i32> {
     let mut seen = HashSet::new();
     let mut queue = VecDeque::new();
     queue.push_back((start, 0));
     seen.insert(start);
+    let mut dists = HashMap::new();
+
     while !queue.is_empty() {
         let (node, depth) = queue.pop_front().unwrap();
-        if node == end {
-            return Some(depth);
-        }
+        dists.insert(node, depth);
         for &neighbor in &graph[&node] {
             if seen.insert(neighbor) {
                 queue.push_back((neighbor, depth + 1));
             }
         }
     }
-    None
+    dists
 }
 
 pub fn part1(s: &str) -> String {
@@ -64,37 +64,30 @@ pub fn part1(s: &str) -> String {
     return format!("Part 1: {}", id);
 }
 
-fn search(start_g: (i32, i32), depth_target: i32) -> HashSet<(i32, i32)> {
-    // we want to find all the coords that are exactly depth from start
-    let mut seen = HashSet::new();
-    let mut queue = VecDeque::new();
+fn search((x, y): (i32, i32), depth_target: i32) -> HashSet<(i32, i32)> {
     let mut results = HashSet::new();
-    queue.push_back((start_g, 0));
-    seen.insert(start_g);
-    while !queue.is_empty() {
-        let (node, depth) = queue.pop_front().unwrap();
-        if depth == depth_target {
-            results.insert(node);
-            continue;
-        }
-        for (dx, dy) in [(0, 1), (1, 0), (-1, 0), (0, -1)] {
-            let (x, y) = (node.0 + dx, node.1 + dy);
-            if seen.insert((x, y)) {
-                queue.push_back(((x, y), depth + 1));
-            }
-        }
+    for dx in -depth_target..=depth_target {
+        let dy = depth_target - dx.abs();
+        results.insert((x + dx, y + dy));
+        results.insert((x + dx, y - dy));
     }
     results
 }
 
+fn manhattan((x1, y1): (i32, i32), (x2, y2): (i32, i32)) -> i32 {
+    (x1 - x2).abs() + (y1 - y2).abs()
+}
+
 fn possible_spots(
-    graph: &HashMap<i32, HashSet<i32>>,
+    d1: &HashMap<i32, i32>,
+    d2: &HashMap<i32, i32>,
+    d3: &HashMap<i32, i32>,
     coords: &[(i32, i32)],
     target: i32,
 ) -> HashSet<(i32, i32)> {
-    let d1 = dist_bfs(&graph, 1, target).unwrap();
-    let d2 = dist_bfs(&graph, 2, target).unwrap();
-    let d3 = dist_bfs(&graph, 3, target).unwrap();
+    let d1 = d1[&target];
+    let d2 = d2[&target];
+    let d3 = d3[&target];
     // all the possible grid coords that satifisy that distance
     let valid1 = search(coords[0], d1);
     let valid2 = search(coords[1], d2);
@@ -103,50 +96,65 @@ fn possible_spots(
     res.intersection(&valid3).copied().collect()
 }
 
+fn all_possible_spots(
+    d1: &HashMap<i32, i32>,
+    d2: &HashMap<i32, i32>,
+    d3: &HashMap<i32, i32>,
+    coords: &[(i32, i32)],
+) -> HashMap<i32, HashSet<(i32, i32)>> {
+    let mut results = HashMap::new();
+    for &id in d1.keys() {
+        results.insert(id, possible_spots(d1, d2, d3, coords, id));
+    }
+    results
+}
+
+fn valid_pos(
+    id: i32,
+    pos: (i32, i32),
+    graph: &HashMap<i32, HashSet<i32>>,
+    candidates: &HashMap<i32, HashSet<(i32, i32)>>,
+) -> bool {
+    // all graph neighbors need to have an option in cand pos
+    graph[&id]
+        .iter()
+        .all(|neighbor| candidates[neighbor].iter().any(|&p| manhattan(pos, p) == 1))
+}
+
 fn part2_internal(s: &str, coords: &[(i32, i32)], target: i32) -> String {
     let graph = to_graph(s);
+    // dists to all nodes from anchors
+    let d1 = all_dists(&graph, 1);
+    let d2 = all_dists(&graph, 2);
+    let d3 = all_dists(&graph, 3);
+    // all possible grid spotes for all grids
+    let mut candidates = all_possible_spots(&d1, &d2, &d3, coords);
 
-    let res = possible_spots(&graph, coords, target);
-    println!("{res:?}");
-
-    let mut result = HashSet::new();
-
-    // gross but I solved first time around but just visually inspecting this output 🤷‍♂️
-    // and...looking at it more i literally just got lucky as there are still multiple
-    // that pass the neighbor checks (have a valid grid pos for all neighbors the right dist
-    // from all anchors).. tbd going to fix
-    for &(x, y) in res.iter() {
-        let grid_neighbors =
-            HashSet::from([(0, 1), (1, 0), (-1, 0), (0, -1)].map(|(dx, dy)| (x + dx, y + dy)));
-
-        // get set for targets neighbors, and see if any grid neighbors fit
-        let mut ok = true;
-        println!("check: ({x},{y})");
-        for &neighbor in &graph[&target] {
-            let possible = possible_spots(&graph, coords, neighbor);
-            if grid_neighbors.is_disjoint(&possible) {
-                ok = false;
-                break;
-            }
-            let g: HashSet<_> = possible.intersection(&grid_neighbors).collect();
-            println!("  neighbor: {neighbor}, {g:?}");
+    println!("Total nodes: {}", candidates.len());
+    println!(
+        "Already determined: {}",
+        candidates.values().filter(|ps| ps.len() == 1).count()
+    );
+    println!("Target candidates: {:?}", candidates[&target]);
+    while candidates[&target].len() > 1 {
+        // eliminate invalid
+        for &id in graph.keys() {
+            // trim
+            let valid_pos: HashSet<_> = candidates[&id]
+                .iter()
+                .copied()
+                .filter(|&p| valid_pos(id, p, &graph, &candidates))
+                .collect();
+            candidates.insert(id, valid_pos);
         }
-        if ok {
-            result.insert((x, y));
-        }
+        println!(
+            "Already determined: {}",
+            candidates.values().filter(|ps| ps.len() == 1).count()
+        );
+        println!("Target candidates: {:?}", candidates[&target]);
     }
 
-    println!("{result:?}");
-
-    if result.len() == 0 {
-        panic!("No solution found");
-    }
-    if result.len() > 1 {
-        panic!("Found multiple coords that meet the contraints");
-    }
-    let r = result.iter().next().unwrap();
-
-    return format!("Part 2: {},{}", r.0, r.1);
+    return format!("Part 2: {},{}", 0, 0);
 }
 
 pub fn part2(s: &str) -> String {
