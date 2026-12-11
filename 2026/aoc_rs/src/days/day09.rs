@@ -1,8 +1,8 @@
-//enum Dir {Up, Down, Left, Right}
-
-use std::{collections::HashMap, fmt};
+use std::fmt;
 
 use crate::days::day09::Node::*;
+
+const DIRS: [(isize, isize); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
 
 #[derive(PartialEq, Clone, Copy, Debug)]
 enum Node {
@@ -82,94 +82,24 @@ fn print_grid(g: &Grid) {
     }
 }
 
-fn neighbors(
-    g: &Grid,
-    (r, c): (usize, usize),
-    node: &Node,
-) -> impl Iterator<Item = (usize, usize)> {
-    let n = g.len();
-    let m = g[0].len();
-    let offsets = node.offsets();
-    offsets.iter().filter_map(move |&(dr, dc)| {
-        let r = r.checked_add_signed(dr)?;
-        let c = c.checked_add_signed(dc)?;
-        (r < n && c < m).then_some((r, c))
+fn fits(g: &Grid, (r, c): (usize, usize), trace: Node) -> bool {
+    let get_neighbor = |dr, dc| {
+        let nr = r.checked_add_signed(dr)?;
+        let nc = c.checked_add_signed(dc)?;
+        g.get(nr)?.get(nc).copied()
+    };
+    DIRS.iter().all(|&(dr, dc)| {
+        let open = trace.offsets().contains(&(dr, dc));
+        match get_neighbor(dr, dc) {
+            Some(BrokenTrace) => true,
+            Some(Obstruction) | None => !open,
+            Some(other) => open == other.offsets().contains(&(-dr, -dc)),
+        }
     })
 }
 
-fn occupied(g: &Grid) -> u32 {
-    g.iter().fold(0, |total, row| {
-        row.iter().filter(|&n| *n != BrokenTrace).count() as u32 + total
-    })
-}
-
-// Does a node at (dr, dc) connect back to me?
-fn connects(node: &Node, (dr, dc): (isize, isize)) -> bool {
-    node.offsets().contains(&(dr, dc))
-}
-
-pub fn part1(s: &str) -> String {
-    let mut grid = to_grid(s);
-    print_grid(&grid);
-
-    // each '.' connects to exactly 2 neighbors
-    // 1 - look at '.' and it's neighbors
-    // 2 - return candidates that connect it to 2 neighbors
-    //     - this is if they are '.', or a trace that connects to this one
-    //     - do we do this all in the grid or make a graph?
-    // 3 - check for any spots that only have one candidate, put it there, got to 1
-    let mut start_placed = occupied(&grid);
-    let mut candidates: HashMap<_, Vec<Node>> = HashMap::new(); //<(usize, usize), Vec<Node>>;
-    let traces = vec![LTrace, FTrace, STrace, JTrace, HTrace, VTrace];
-
-    loop {
-        for (i, row) in grid.iter().enumerate() {
-            for (j, _) in row.iter().enumerate() {
-                if grid[i][j] != BrokenTrace {
-                    continue;
-                }
-                println!("({i},{j})");
-                for t in &traces {
-                    // check if t would fit, stick in candidates
-                    println!("  try: {t:?}");
-                    // how many neighbors t cares about connect/can connect to me
-                    let cand: Vec<_> = neighbors(&grid, (i, j), t)
-                        .filter_map(|(ni, nj)| {
-                            let dr = i.checked_signed_diff(ni)?;
-                            let dc = j.checked_signed_diff(nj)?;
-                            if connects(&grid[ni][nj], (dr, dc)) {
-                                return Some(t);
-                            }
-                            None
-                        })
-                        .collect();
-                    println!("    {cand:?}");
-                    if cand.len() == 2 {
-                        candidates.entry((i, j)).or_default().push(*t);
-                    }
-                }
-            }
-        }
-        // any ids with only one candidate get updated
-        for (&(r, c), node) in &candidates {
-            if node.len() == 1 {
-                grid[r][c] = node[0];
-            }
-        }
-        // stop if no progress
-        if occupied(&grid) == start_placed {
-            // progress stopped
-            break;
-        }
-        start_placed = occupied(&grid);
-        println!("occupided: {start_placed}");
-        print_grid(&grid);
-        println!("");
-    }
-    print_grid(&grid);
-
-    let res: usize = grid
-        .into_iter()
+fn get_cost(g: &Grid) -> usize {
+    g.into_iter()
         .enumerate()
         .map(|(r, row)| {
             row.iter().enumerate().fold(0, |total, (c, n)| {
@@ -186,9 +116,41 @@ pub fn part1(s: &str) -> String {
                 cost * f + total
             })
         })
-        .sum();
+        .sum()
+}
 
-    return format!("Part 1: {}", res);
+pub fn part1(s: &str) -> String {
+    let mut grid = to_grid(s);
+
+    let traces = vec![LTrace, FTrace, STrace, JTrace, HTrace, VTrace];
+
+    //print_grid(&grid);
+    //println!("");
+    loop {
+        let mut placements = Vec::new();
+        for (i, row) in grid.iter().enumerate() {
+            for (j, _) in row.iter().enumerate() {
+                if grid[i][j] != BrokenTrace {
+                    continue;
+                }
+                let mut possible = traces.iter().filter(|&t| fits(&grid, (i, j), *t));
+                if let (Some(t), None) = (possible.next(), possible.next()) {
+                    placements.push(((i, j), t));
+                }
+            }
+        }
+
+        if placements.len() == 0 {
+            break;
+        }
+
+        for ((i, j), t) in placements {
+            grid[i][j] = *t;
+        }
+        //print_grid(&grid);
+        //println!("");
+    }
+    return format!("Part 1: {}", get_cost(&grid));
 }
 
 pub fn part2(_: &str) -> String {
@@ -213,19 +175,6 @@ mod tests {
             ),
             "Part 1: 290521"
         );
-    }
-
-    #[test]
-    fn test_connects() {
-        assert!(connects(&Node::BrokenTrace, (-1, 0)));
-        assert!(connects(&Node::VTrace, (-1, 0)));
-        assert!(connects(&Node::VTrace, (1, 0)));
-        assert!(!connects(&Node::VTrace, (0, 1)));
-        assert!(!connects(&Node::VTrace, (0, -1)));
-        assert!(connects(&Node::HTrace, (0, -1)));
-        assert!(connects(&Node::HTrace, (0, 1)));
-        assert!(!connects(&Node::HTrace, (-1, 0)));
-        assert!(!connects(&Node::HTrace, (1, 0)));
     }
 
     #[test]
