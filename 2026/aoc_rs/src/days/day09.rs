@@ -119,21 +119,57 @@ fn get_cost(g: &Grid) -> usize {
         .sum()
 }
 
-pub fn part1(s: &str) -> String {
-    let mut grid = to_grid(s);
+fn walk(g: &Grid, (r, c): (usize, usize), dir: (isize, isize)) -> ((usize, usize), usize) {
+    let mut dir = dir;
+    let mut steps = 0;
+    let (mut r, mut c) = (r, c);
+    loop {
+        let (dr, dc) = dir;
+        // we know it's valid because we passed fit
+        r = r.checked_add_signed(dr).unwrap();
+        c = c.checked_add_signed(dc).unwrap();
+        steps += 1;
 
+        let node = g[r][c];
+        if node == BrokenTrace {
+            return ((r, c), steps);
+        }
+        let neg_dir = (-dr, -dc);
+        dir = *node.offsets().iter().find(|&&d| d != neg_dir).unwrap();
+    }
+}
+
+fn early_loop(g: &Grid, (r, c): (usize, usize), trace: Node, total: usize) -> bool {
+    let offsets = trace.offsets();
+    let (a, steps_a) = walk(g, (r, c), offsets[0]);
+
+    if a == (r, c) {
+        // we we started...
+        return steps_a < total;
+    }
+
+    let (b, steps_b) = walk(g, (r, c), offsets[1]);
+    a == b && steps_a + steps_b < total
+}
+
+fn propagate(g: &mut Grid, part: Part) {
     let traces = vec![LTrace, FTrace, STrace, JTrace, HTrace, VTrace];
-
     //print_grid(&grid);
     //println!("");
+    let total_traces = g.iter().flatten().filter(|&n| *n != Obstruction).count();
+    let trace_filter = |g: &Grid, (i, j), t: &Node| match part {
+        Part::Part1 => fits(&g, (i, j), *t),
+        Part::Part2 => fits(&g, (i, j), *t) && !early_loop(&g, (i, j), *t, total_traces),
+    };
+
     loop {
         let mut placements = Vec::new();
-        for (i, row) in grid.iter().enumerate() {
+        for (i, row) in g.iter().enumerate() {
             for (j, _) in row.iter().enumerate() {
-                if grid[i][j] != BrokenTrace {
+                if g[i][j] != BrokenTrace {
                     continue;
                 }
-                let mut possible = traces.iter().filter(|&t| fits(&grid, (i, j), *t));
+                let mut possible = traces.iter().filter(|&t| trace_filter(&g, (i, j), t));
                 if let (Some(t), None) = (possible.next(), possible.next()) {
                     placements.push(((i, j), t));
                 }
@@ -145,16 +181,28 @@ pub fn part1(s: &str) -> String {
         }
 
         for ((i, j), t) in placements {
-            grid[i][j] = *t;
+            g[i][j] = *t;
         }
         //print_grid(&grid);
         //println!("");
     }
+}
+
+enum Part {
+    Part1,
+    Part2,
+}
+
+pub fn part1(s: &str) -> String {
+    let mut grid = to_grid(s);
+    propagate(&mut grid, Part::Part1);
     return format!("Part 1: {}", get_cost(&grid));
 }
 
-pub fn part2(_: &str) -> String {
-    return format!("Part 2: {}", 0);
+pub fn part2(s: &str) -> String {
+    let mut grid = to_grid(s);
+    propagate(&mut grid, Part::Part2);
+    return format!("Part 2: {}", get_cost(&grid));
 }
 
 #[cfg(test)]
@@ -179,6 +227,15 @@ mod tests {
 
     #[test]
     fn p2_ex1() {
-        assert_eq!(part2(""), "Part 2: 0");
+        assert_eq!(
+            part2(
+                "
+            ...#..
+            ......
+            F...F.
+            L..7..
+            ......
+            ...#.."
+            ), "Part 2: 662985");
     }
 }
