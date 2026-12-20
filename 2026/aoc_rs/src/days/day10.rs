@@ -5,7 +5,7 @@ use std::{
 
 use crate::util;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 enum Node {
     Path,
     Crystal,
@@ -26,14 +26,18 @@ impl fmt::Display for Node {
 }
 
 type Grid = Vec<Vec<Node>>;
+struct DisplayGrid<'a>(&'a Grid);
 type Pos = (usize, usize);
 
-fn print_grid(g: &Grid) {
-    for row in g {
-        for col in row {
-            print!("{col}");
+impl fmt::Display for DisplayGrid<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for row in self.0 {
+            for col in row {
+                write!(f, "{col}")?;
+            }
+            writeln!(f)?;
         }
-        println!("");
+        Ok(())
     }
 }
 
@@ -74,16 +78,12 @@ fn parse_to_grids(s: &str) -> Vec<Grid> {
     grids
 }
 
-fn find(grid: &Grid, node: Node) -> Vec<Pos> {
-    let mut pos = Vec::new();
-    for i in 0..grid.len() {
-        for j in 0..grid[0].len() {
-            if grid[i][j] == node {
-                pos.push((i, j));
-            }
-        }
-    }
-    pos
+fn find(grid: &Grid, node: Node) -> impl Iterator<Item = Pos> + '_ {
+    grid.iter().enumerate().flat_map(move |(i, row)| {
+        row.iter()
+            .enumerate()
+            .filter_map(move |(j, col)| (*col == node).then_some((i, j)))
+    })
 }
 
 pub fn part1(s: &str) -> String {
@@ -92,6 +92,8 @@ pub fn part1(s: &str) -> String {
     let mut prod = 1;
 
     for g in grids.iter() {
+        //print!("{}", DisplayGrid(&g));
+
         // run a bfs for each robot?
         let neighbors = |&(r, c): &Pos| {
             [(0, 1), (0, -1), (1, 0), (-1, 0)].iter().filter_map(
@@ -110,15 +112,9 @@ pub fn part1(s: &str) -> String {
             Node::Shelter => Break(dist),
             _ => Continue(()),
         };
-
-        let robots = find(&g, Node::Robot);
-        let mut sum = 0;
-        for &robot in robots.iter() {
-            let steps = util::search::bfs(robot, neighbors, visit).unwrap();
-            //println!("robot: {robot:?}, result: {steps}");
-            sum += steps;
-        }
-        prod *= sum;
+        prod *= find(&g, Node::Robot)
+            .map(|robot| util::search::bfs(robot, neighbors, visit).unwrap())
+            .sum::<usize>();
     }
 
     return format!("Part 1: {}", prod);
