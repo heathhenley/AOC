@@ -3,7 +3,7 @@ use std::{
     ops::ControlFlow::{Break, Continue},
 };
 
-use crate::util;
+use crate::{days::day10::Node::Robot, util};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Node {
@@ -26,8 +26,8 @@ impl fmt::Display for Node {
 }
 
 type Grid = Vec<Vec<Node>>;
-struct DisplayGrid<'a>(&'a Grid);
 type Pos = (usize, usize);
+struct DisplayGrid<'a>(&'a Grid);
 
 impl fmt::Display for DisplayGrid<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -86,6 +86,21 @@ fn find(grid: &Grid, node: Node) -> impl Iterator<Item = Pos> + '_ {
     })
 }
 
+fn step(g: &Grid, (r, c): Pos, (dr, dc): (isize, isize)) -> Pos {
+    match (r.checked_add_signed(dr), c.checked_add_signed(dc)) {
+        (Some(nr), Some(nc)) => {
+            if (nr < g.len()
+                && nc < g[0].len()
+                && g[nr][nc] != Node::Crystal)
+            {
+                return (nr, nc);
+            };
+            (r, c)
+        }
+        _ => (r, c),
+    }
+}
+
 pub fn part1(s: &str) -> String {
     let grids: Vec<Grid> = parse_to_grids(s);
 
@@ -93,7 +108,6 @@ pub fn part1(s: &str) -> String {
 
     for g in grids.iter() {
         //print!("{}", DisplayGrid(&g));
-
         // run a bfs for each robot?
         let neighbors = |&(r, c): &Pos| {
             [(0, 1), (0, -1), (1, 0), (-1, 0)].iter().filter_map(
@@ -116,12 +130,37 @@ pub fn part1(s: &str) -> String {
             .map(|robot| util::search::bfs(robot, neighbors, visit).unwrap())
             .sum::<usize>();
     }
-
     return format!("Part 1: {}", prod);
 }
 
-pub fn part2(_: &str) -> String {
-    return format!("Part 2: {}", 0);
+pub fn part2(s: &str) -> String {
+    let grids: Vec<Grid> = parse_to_grids(s);
+
+    let mut prod = 1;
+
+    for g in grids.iter() {
+        let starts: Vec<Pos> = find(&g, Node::Robot).collect();
+
+        // neighbors takes the position of all robots now and returns the position
+        // of all the robots
+        let neighbors = |robots: &Vec<Pos>| {
+            [(0, 1), (0, -1), (1, 0), (-1, 0)].map(|dir| {
+                robots
+                    .iter()
+                    .map(|&pos| step(g, pos, dir))
+                    .collect::<Vec<Pos>>()
+            })
+        };
+
+        let visit = |robots: &Vec<Pos>, dist| {
+            if robots.iter().all(|&(r, c)| g[r][c] == Node::Shelter) {
+                return Break(dist);
+            }
+            Continue(())
+        };
+        prod *= util::search::bfs(starts, neighbors, visit).unwrap();
+    }
+    return format!("Part 2: {}", prod);
 }
 
 #[cfg(test)]
@@ -162,6 +201,6 @@ mod tests {
 
     #[test]
     fn p2_ex1() {
-        assert_eq!(part2(""), "Part 2: 0");
+        assert_eq!(part2(EX1), "Part 2: 11424");
     }
 }
