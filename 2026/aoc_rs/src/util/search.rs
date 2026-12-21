@@ -1,4 +1,5 @@
-use std::collections::{HashSet, VecDeque};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::hash::Hash;
 use std::ops::ControlFlow;
 
@@ -50,6 +51,45 @@ where
                 for neighbor in neighbors(&node) {
                     if visited.insert(neighbor.clone()) {
                         q.push_front((neighbor, depth + 1));
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+pub fn astar<N, T, I>(
+    start: N,
+    mut neighbors: impl FnMut(&N) -> I,
+    mut visit: impl FnMut(&N, usize) -> ControlFlow<T>,
+    mut heuristic: impl FnMut(&N) -> usize,
+) -> Option<T>
+where
+    N: Eq + Hash + Clone + Ord,
+    I: IntoIterator<Item = N>,
+{
+    let mut q = BinaryHeap::new();
+    let mut dist = HashMap::new();
+
+    q.push(Reverse((heuristic(&start), Reverse(0usize), start.clone())));
+    dist.insert(start, 0usize);
+
+    while let Some(Reverse((_, Reverse(cost), node))) = q.pop() {
+        if cost > dist[&node] {
+            continue;
+        }
+
+        match visit(&node, cost) {
+            ControlFlow::Break(result) => return Some(result),
+            ControlFlow::Continue(()) => {
+                for neighbor in neighbors(&node) {
+                    let new_cost = cost + 1;
+
+                    if new_cost < *dist.get(&neighbor).unwrap_or(&usize::MAX) {
+                        dist.insert(neighbor.clone(), new_cost);
+                        let priority = new_cost + heuristic(&neighbor);
+                        q.push(Reverse((priority, Reverse(new_cost), neighbor)));
                     }
                 }
             }

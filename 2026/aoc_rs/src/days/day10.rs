@@ -89,10 +89,7 @@ fn find(grid: &Grid, node: Node) -> impl Iterator<Item = Pos> + '_ {
 fn step(g: &Grid, (r, c): Pos, (dr, dc): (isize, isize)) -> Pos {
     match (r.checked_add_signed(dr), c.checked_add_signed(dc)) {
         (Some(nr), Some(nc)) => {
-            if (nr < g.len()
-                && nc < g[0].len()
-                && g[nr][nc] != Node::Crystal)
-            {
+            if (nr < g.len() && nc < g[0].len() && g[nr][nc] != Node::Crystal) {
                 return (nr, nc);
             };
             (r, c)
@@ -100,6 +97,8 @@ fn step(g: &Grid, (r, c): Pos, (dr, dc): (isize, isize)) -> Pos {
         _ => (r, c),
     }
 }
+
+const DIRS: [(isize, isize); 4] = [(0, 1), (0, -1), (1, 0), (-1, 0)];
 
 pub fn part1(s: &str) -> String {
     let grids: Vec<Grid> = parse_to_grids(s);
@@ -109,18 +108,7 @@ pub fn part1(s: &str) -> String {
     for g in grids.iter() {
         //print!("{}", DisplayGrid(&g));
         // run a bfs for each robot?
-        let neighbors = |&(r, c): &Pos| {
-            [(0, 1), (0, -1), (1, 0), (-1, 0)].iter().filter_map(
-                move |&(dr, dc): &(isize, isize)| {
-                    let r = r.checked_add_signed(dr)?;
-                    let c = c.checked_add_signed(dc)?;
-                    (r < g.len()
-                        && c < g[0].len()
-                        && (g[r][c] == Node::Path || g[r][c] == Node::Shelter))
-                        .then_some((r, c))
-                },
-            )
-        };
+        let neighbors = |&(r, c): &Pos| DIRS.map(|dir| step(g, (r, c), dir));
 
         let visit = |&(r, c): &Pos, dist| match g[r][c] {
             Node::Shelter => Break(dist),
@@ -139,12 +127,28 @@ pub fn part2(s: &str) -> String {
     let mut prod = 1;
 
     for g in grids.iter() {
-        let starts: Vec<Pos> = find(&g, Node::Robot).collect();
+        
+        // dist from s to all other points
+        let mut distances = vec![vec![usize::MAX; g[0].len()]; g.len()];
+        for shelter in find(&g, Node::Shelter) {
+            let visit = |&(r, c): &Pos, dist| {
+                distances[r][c] = dist;
+                Continue::<(), ()>(())
+            };
+            util::search::bfs(
+                shelter,
+                |&(r, c)| DIRS.map(|dir| step(g, (r, c), dir)),
+                visit,
+            );
+        }
+        // astar metric
+        let h = |robots: &Vec<Pos>| robots.iter().map(|&(r, c)| distances[r][c]).max().unwrap();
 
+        let starts: Vec<Pos> = find(&g, Node::Robot).collect();
         // neighbors takes the position of all robots now and returns the position
         // of all the robots
         let neighbors = |robots: &Vec<Pos>| {
-            [(0, 1), (0, -1), (1, 0), (-1, 0)].map(|dir| {
+            DIRS.map(|dir| {
                 robots
                     .iter()
                     .map(|&pos| step(g, pos, dir))
@@ -158,7 +162,7 @@ pub fn part2(s: &str) -> String {
             }
             Continue(())
         };
-        prod *= util::search::bfs(starts, neighbors, visit).unwrap();
+        prod *= util::search::astar(starts, neighbors, visit, h).unwrap();
     }
     return format!("Part 2: {}", prod);
 }
