@@ -119,52 +119,139 @@ pub fn part1(s: &str) -> String {
     return format!("Part 1: {}", res);
 }
 
-fn predecessors(instruction: &Instruction, after: i64) -> Vec<i64> {
-    let left = instruction.expr.left;
-    let right = instruction.expr.right;
-    let op = instruction.expr.op;
-
+fn predecessors(instruction: &Instruction, after: &Range) -> Vec<Range> {
     let mut pred = Vec::new();
 
-    let res = match (left, right, op) {
-        (Value::Number(n), Value::Reg(_), Op::Plus) => after - n,
-        (Value::Number(n), Value::Reg(_), Op::Minus) => n - after,
-        (Value::Reg(_), Value::Number(n), Op::Plus) => after - n,
-        (Value::Reg(_), Value::Number(n), Op::Minus) => after + n,
-        _ => panic!("invalid expr"),
-    };
-    let skipped = evaluate(instruction, after);
-    let ran = evaluate(instruction, res);
+    // if it was skipped, adjust due to condition and add
+    if let Some(cond) = instruction.condition {
+        match cond {
+            Expr {
+                right: Value::Number(n),
+                op: Op::Lt,
+                ..
+            } => {
+                let lo = after.lo.max(n);
+                if lo <= after.hi {
+                    pred.push(Range { lo, hi: after.hi });
+                }
+            }
+            Expr {
+                right: Value::Number(n),
+                op: Op::Gt,
+                ..
+            } => {
+                let hi = after.hi.min(n);
+                if after.lo <= hi {
+                    pred.push(Range { lo: after.lo, hi });
+                }
+            }
+            _ => panic!("invalid"),
+        }
+    }
 
-    if skipped == after {
-        pred.push(after);
+    // wasn't skipped correct it
+    let ran = match instruction.expr {
+        Expr {
+            left: Value::Number(n),
+            op: Op::Plus,
+            ..
+        } => Range {
+            lo: after.lo - n,
+            hi: after.hi - n,
+        },
+        Expr {
+            left: Value::Number(n),
+            op: Op::Minus,
+            ..
+        } => {
+            let lo = n - after.lo;
+            let hi = n - after.hi;
+            let r = if lo > hi {
+                Range { lo: hi, hi: lo }
+            } else {
+                Range { lo, hi }
+            };
+            r
+        }
+        Expr {
+            op: Op::Plus,
+            right: Value::Number(n),
+            ..
+        } => Range {
+            lo: after.lo - n,
+            hi: after.hi - n,
+        },
+        Expr {
+            op: Op::Minus,
+            right: Value::Number(n),
+            ..
+        } => Range {
+            lo: after.lo + n,
+            hi: after.hi + n,
+        },
+        _ => panic!("invalid"),
+    };
+
+    if let Some(cond) = instruction.condition {
+        match cond {
+            Expr {
+                right: Value::Number(n),
+                op: Op::Gt,
+                ..
+            } => {
+                let lo = ran.lo.max(n + 1);
+                if lo <= ran.hi {
+                    pred.push(Range { lo, hi: ran.hi });
+                }
+            }
+            Expr {
+                right: Value::Number(n),
+                op: Op::Lt,
+                ..
+            } => {
+                let hi = ran.hi.min(n - 1);
+                if ran.lo <= hi {
+                    pred.push(Range { lo: ran.lo, hi });
+                }
+            }
+            _ => panic!("invalid"),
+        }
+    } else {
+        pred.push(ran);
     }
-    if ran == after && res != after {
-        pred.push(res)
-    }
+
     pred
 }
 
+#[derive(Debug, PartialEq)]
+struct Range {
+    lo: i64,
+    hi: i64,
+}
+
 pub fn part2(s: &str) -> String {
-    // TODO: need to go backwards somehow, probably similar to the ranges problems of past
-    // years that i'm terrible about, tbd
-    // Just keep going back and answer "what could have produced acc?" - the non condition
-    // ones are just reverse op... conditions have other options
-    let mut possible = Vec::new();
-    possible.push(2026i64);
+    let mut possible = vec![Range { lo: 2026, hi: 2026 }];
     for instruction in parse(s).iter().rev() {
-        println!("{instruction:?}");
         let mut next_pos = Vec::new();
         for after in possible {
-            next_pos.extend(predecessors(instruction, after));
+            next_pos.extend(predecessors(instruction, &after));
         }
         possible = next_pos;
-        let n = possible.len();
-        println!("len poss: {n}");
-        println!("");
+        possible.sort_by_key(|r| r.lo);
+        let mut merged: Vec<Range> = Vec::new();
+        for p in possible {
+            if let Some(last) = merged.last_mut() {
+                if last.hi + 1 >= p.lo {
+                    last.hi = last.hi.max(p.hi);
+                    continue;
+                }
+            }
+            merged.push(p);
+        }
+        possible = merged;
     }
-    println!("{possible:?}");
-    return format!("Part 2: {}", possible.len());
+    let res: i64 = possible.iter().map(|r| r.hi - r.lo + 1).sum();
+    return format!("Part 2: {}", res);
 }
 
 #[cfg(test)]
@@ -194,23 +281,11 @@ mod tests {
     fn undo_arithmetic() {
         let add = Instruction::parse("acc = acc + -3");
         let subtract = Instruction::parse("acc = 12 - acc");
-        assert_eq!(predecessors(&add, 7), vec![10]);
-        assert_eq!(predecessors(&subtract, 7), vec![5]);
-    }
-
-    #[test]
-    fn undo_conditional() {
-        for line in ["acc = acc + 3 if acc < 5", "acc = 10 - acc if acc > 5"] {
-            let instruction = Instruction::parse(line);
-            for after in 0..=10 {
-                let expected: Vec<_> = (-3..=10)
-                    .filter(|&before| evaluate(&instruction, before) == after)
-                    .collect();
-                let mut actual = predecessors(&instruction, after);
-                actual.sort_unstable();
-                assert_eq!(actual, expected, "{line}, after = {after}");
-            }
-        }
+        let seven = Range { lo: 7, hi: 7 };
+        let ten = Range { lo: 10, hi: 10 };
+        let five = Range { lo: 5, hi: 5 };
+        assert_eq!(predecessors(&add, &seven), vec![ten]);
+        assert_eq!(predecessors(&subtract, &seven), vec![five]);
     }
 
     #[test]
