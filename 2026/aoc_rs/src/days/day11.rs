@@ -122,14 +122,16 @@ fn evaluate(instruction: &Instruction, acc: i64) -> i64 {
 
 pub fn part1(s: &str) -> String {
     const INIT: i64 = 2026;
-    let parsed = parse(s);
-    let res = parsed.iter().fold(INIT, |acc, instr| evaluate(instr, acc));
+    let res = parse(s)
+        .iter()
+        .fold(INIT, |acc, instr| evaluate(instr, acc));
     return format!("Part 1: {}", res);
 }
 
 pub fn part2(s: &str) -> String {
-    let parsed = parse(s);
-    for i in parsed {
+    // TODO: need to go backwards somehow, probably similar to the ranges problems of past
+    // years that i'm terrible about, tbd
+    for i in parse(s) {
         println!("{i:?}");
     }
     return format!("Part 2: {}", 0);
@@ -160,6 +162,6 @@ mod tests {
 
     #[test]
     fn p2_ex1() {
-        assert_eq!(part2(EX), "Part 2: 1");
+        assert_eq!(part2(EX), "Part 2: 40");
     }
 }
