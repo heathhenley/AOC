@@ -1,12 +1,3 @@
-use std::thread::panicking;
-
-fn get(a: &str, acc: i64) -> i64 {
-    if a == "acc" {
-        return acc;
-    }
-    a.parse().expect("expected int")
-}
-
 #[derive(Debug, Clone, Copy)]
 enum Op {
     Gt,
@@ -128,13 +119,52 @@ pub fn part1(s: &str) -> String {
     return format!("Part 1: {}", res);
 }
 
+fn predecessors(instruction: &Instruction, after: i64) -> Vec<i64> {
+    let left = instruction.expr.left;
+    let right = instruction.expr.right;
+    let op = instruction.expr.op;
+
+    let mut pred = Vec::new();
+
+    let res = match (left, right, op) {
+        (Value::Number(n), Value::Reg(_), Op::Plus) => after - n,
+        (Value::Number(n), Value::Reg(_), Op::Minus) => n - after,
+        (Value::Reg(_), Value::Number(n), Op::Plus) => after - n,
+        (Value::Reg(_), Value::Number(n), Op::Minus) => after + n,
+        _ => panic!("invalid expr"),
+    };
+    let skipped = evaluate(instruction, after);
+    let ran = evaluate(instruction, res);
+
+    if skipped == after {
+        pred.push(after);
+    }
+    if ran == after && res != after {
+        pred.push(res)
+    }
+    pred
+}
+
 pub fn part2(s: &str) -> String {
     // TODO: need to go backwards somehow, probably similar to the ranges problems of past
     // years that i'm terrible about, tbd
-    for i in parse(s) {
-        println!("{i:?}");
+    // Just keep going back and answer "what could have produced acc?" - the non condition
+    // ones are just reverse op... conditions have other options
+    let mut possible = Vec::new();
+    possible.push(2026i64);
+    for instruction in parse(s).iter().rev() {
+        println!("{instruction:?}");
+        let mut next_pos = Vec::new();
+        for after in possible {
+            next_pos.extend(predecessors(instruction, after));
+        }
+        possible = next_pos;
+        let n = possible.len();
+        println!("len poss: {n}");
+        println!("");
     }
-    return format!("Part 2: {}", 0);
+    println!("{possible:?}");
+    return format!("Part 2: {}", possible.len());
 }
 
 #[cfg(test)]
@@ -158,6 +188,29 @@ mod tests {
     #[test]
     fn p1_ex1() {
         assert_eq!(part1(EX), "Part 1: 3545");
+    }
+
+    #[test]
+    fn undo_arithmetic() {
+        let add = Instruction::parse("acc = acc + -3");
+        let subtract = Instruction::parse("acc = 12 - acc");
+        assert_eq!(predecessors(&add, 7), vec![10]);
+        assert_eq!(predecessors(&subtract, 7), vec![5]);
+    }
+
+    #[test]
+    fn undo_conditional() {
+        for line in ["acc = acc + 3 if acc < 5", "acc = 10 - acc if acc > 5"] {
+            let instruction = Instruction::parse(line);
+            for after in 0..=10 {
+                let expected: Vec<_> = (-3..=10)
+                    .filter(|&before| evaluate(&instruction, before) == after)
+                    .collect();
+                let mut actual = predecessors(&instruction, after);
+                actual.sort_unstable();
+                assert_eq!(actual, expected, "{line}, after = {after}");
+            }
+        }
     }
 
     #[test]
