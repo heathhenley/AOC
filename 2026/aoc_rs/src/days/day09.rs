@@ -73,15 +73,6 @@ fn to_grid(s: &str) -> Grid {
         .collect()
 }
 
-fn print_grid(g: &Grid) {
-    for row in g {
-        for col in row {
-            print!("{col}");
-        }
-        println!("");
-    }
-}
-
 fn fits(g: &Grid, (r, c): (usize, usize), trace: Node) -> bool {
     let get_neighbor = |dr, dc| {
         let nr = r.checked_add_signed(dr)?;
@@ -236,6 +227,8 @@ mod tests {
             L..7..
             ......
             ...#.."
-            ), "Part 2: 662985");
+            ),
+            "Part 2: 662985"
+        );
     }
 }

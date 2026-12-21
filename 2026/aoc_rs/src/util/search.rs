@@ -31,6 +31,7 @@ where
     None
 }
 
+// todo merge with dfs and add order arg
 pub fn bfs<N, T, I>(
     start: N,
     mut neighbors: impl FnMut(&N) -> I,
