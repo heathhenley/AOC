@@ -17,16 +17,7 @@ enum ReadState {
     Unknown,
 }
 
-pub fn part1(s: &str) -> String {
-    // So this is quite not a softball last problem...
-    // So far thinking:
-    // - Try to solve the simple 1 recursive mode case, then expand
-    // - Compute the costs to cross from left to all the other exits for each
-    //   template and save it
-    // - Then that becomes the cost on the edge between those two in recursive mode
-    // - Still need to figure out how to go back again, but I think same idea? Don't see
-    //   the actual way to impl it yet but maybe the depth=1 version will help
-
+fn to_grids(s: &str) -> Vec<Room> {
     let mut state = ReadState::Unknown;
     let mut name = "";
     let mut recursive = Vec::new();
@@ -35,7 +26,6 @@ pub fn part1(s: &str) -> String {
 
     for line in s.trim().lines() {
         let line = line.trim();
-        println!("{line}");
         if line.contains("Room") {
             state = ReadState::Name;
             let p_idx = line.find("\"").expect("expected \" in room label");
@@ -82,7 +72,20 @@ pub fn part1(s: &str) -> String {
             mundane.push(line.chars().collect());
         }
     }
+    rooms
+}
 
+pub fn part1(s: &str) -> String {
+    // So this is quite not a softball last problem...
+    // So far thinking:
+    // - Try to solve the simple 1 recursive mode case, then expand
+    // - Compute the costs to cross from left to all the other exits for each
+    //   template and save it
+    // - Then that becomes the cost on the edge between those two in recursive mode
+    // - Still need to figure out how to go back again, but I think same idea? Don't see
+    //   the actual way to impl it yet but maybe the depth=1 version will help
+
+    let rooms = to_grids(s);
     for room in rooms {
         println!("{room:?}");
     }
