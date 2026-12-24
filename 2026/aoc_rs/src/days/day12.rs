@@ -129,9 +129,7 @@ fn flip(e: &Exit) -> Exit {
 }
 
 fn r_dist(rooms: &HashMap<&str, Room>, room: &Room, start: Exit, stop: Exit) -> Option<usize> {
-    type State = (Pos, Exit); // where we are
-    // we know the cost to get to any neighbor from the bfs dist...
-    // need a dijkstra impl though..
+    type State = (Pos, Exit);
     let n = room.recursive.len();
     let m = room.recursive[0].len();
 
@@ -154,7 +152,7 @@ fn r_dist(rooms: &HashMap<&str, Room>, room: &Room, start: Exit, stop: Exit) -> 
             }
         }
         // move room to adjacent door only
-        let to = flip(&from); // eg we are on right, opposite is left
+        let to = flip(&from);
         let (dr, dc) = to_offset(&from);
         let nr = r.checked_add_signed(dr);
         let nc = c.checked_add_signed(dc);
