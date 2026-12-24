@@ -8,7 +8,7 @@ use crate::util;
 type Grid = Vec<Vec<char>>;
 type Pos = (usize, usize);
 
-#[derive(Debug, Clone, Eq, Hash, PartialEq, PartialOrd)]
+#[derive(Debug, Clone, Copy, Eq, Hash, PartialEq, PartialOrd, Ord)]
 enum Exit {
     Left,
     Top,
@@ -33,14 +33,14 @@ enum ReadState {
     Unknown,
 }
 
-fn to_grids<'a>(s: &'a str) -> Vec<Room<'a>> {
+fn to_grids<'a>(s: &'a str) -> HashMap<&str, Room<'a>> {
     let mut state = ReadState::Unknown;
     let mut name = "";
     let mut recursive = Vec::new();
     let mut mundane = Vec::new();
-    let mut rooms = Vec::new();
+    let mut rooms = HashMap::new();
 
-    for line in s.trim().lines() {
+    for line in s.trim().lines().chain(std::iter::once("")) {
         let line = line.trim();
         if line.contains("Room") {
             state = ReadState::Name;
@@ -68,14 +68,14 @@ fn to_grids<'a>(s: &'a str) -> Vec<Room<'a>> {
 
         if line.is_empty() && state == ReadState::Mundane {
             state = ReadState::Unknown;
-            rooms.push(Room {
+            rooms.insert(name, Room {
                 name,
                 recursive: recursive.clone(),
                 mundane: mundane.clone(),
                 dists: HashMap::new(),
             });
             continue;
-        }
+        };
 
         // non empty line
         if state == ReadState::Recursive {
@@ -106,6 +106,25 @@ fn exit_coords(g: &Grid, e: &Exit) -> Pos {
 }
 
 const DIRS: [Exit; 4] = [Exit::Top, Exit::Right, Exit::Bottom, Exit::Left];
+
+fn to_offset(e: &Exit) -> (isize, isize) {
+    match e {
+        Exit::Top => (-1, 0),
+        Exit::Left => (0, -1),
+        Exit::Bottom => (1, 0),
+        Exit::Right => (0, 1),
+    }
+}
+
+fn flip(e: &Exit) -> Exit {
+    match e {
+        Exit::Top => Exit::Bottom,
+        Exit::Left => Exit::Right,
+        Exit::Bottom => Exit::Top,
+        Exit::Right => Exit::Left,
+    }
+}
+
 pub fn part1(s: &str) -> String {
     // So this is quite not a softball last problem...
     // So far thinking:
@@ -118,7 +137,7 @@ pub fn part1(s: &str) -> String {
 
     // bfs between all pairs in mundane mode for each template and store in dists map
     let mut rooms = to_grids(s);
-    for room in rooms.as_mut_slice() {
+    for room in rooms.values_mut() {
         let (n, m) = (room.mundane.len(), room.mundane[0].len());
 
         let neighbors = |&(r, c): &Pos| -> Vec<Pos> {
@@ -152,6 +171,60 @@ pub fn part1(s: &str) -> String {
 
         println!("{room:?}");
     }
+
+    // Temp - try just one level, starting with one T in recursive mode...
+    // we are at any left end room in T (recursive) (row, col, Exit::Left), how can we get to any
+    // right end room in T (recursive)?
+    type State = (Pos, Exit); // where we are
+    // we know the cost to get to any neighbor from the bfs dist...
+    // need a dijkstra impl though..
+    let room = &rooms["T"];
+    let n = room.recursive.len();
+    let m = room.recursive[0].len();
+    // we can start anywhere on the left (0:n, 0), find best
+    let mut best = usize::MAX;
+
+    for i in 0..n {
+        let start = ((i, 0), Exit::Left);
+        // neighbors
+        let neighbors = |&((r, c), from): &State| -> Vec<(State, usize)> {
+            let mut results = Vec::new();
+            let room = &rooms[room.recursive[r][c].to_string().as_str()];
+            for to in DIRS {
+                if to == from {
+                    continue;
+                }
+                // stay in the same room, but change doors
+                if let Some(&cost) = room.dists.get(&(from, to)) {
+                    results.push((((r, c), to), cost));
+                }              
+            } 
+            // move room to adjacent door only
+            let to = flip(&from); // eg we are on right, opposite is left
+            let (dr, dc) = to_offset(&from);
+            let nr = r.checked_add_signed(dr);
+            let nc = c.checked_add_signed(dc);
+            match (nr, nc) {
+                (Some(nr), Some(nc)) => results.push((((nr, nc), to), 1usize)),
+                _ => ()
+            }
+            results
+        };
+
+        let visit = |&((_, c), e): &State, d| {
+            if c == m - 1 && e == Exit::Right {
+                return Break(d);
+            }
+            Continue(())
+        };
+        //
+        // dijstra
+        if let Some(dist) = util::search::astar_weighted(start, neighbors, visit, |_| 0) {
+            best = best.min(dist);
+        }
+    }
+
+    println!("Best (T, wip test): {best}");
 
     return format!("Part 1: {}", 19472200);
 }
@@ -226,6 +299,8 @@ mod tests {
 
     #[test]
     fn p1_ex1() {
+        assert_eq!(to_grids(EX).len(), 4);
+        assert_eq!(to_grids(EX)["2"].mundane.len(), 5);
         assert_eq!(part1(EX), "Part 1: 0");
     }
 

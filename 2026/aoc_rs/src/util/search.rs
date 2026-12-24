@@ -98,3 +98,44 @@ where
     }
     None
 }
+
+
+// TODO: merge with above (that one should use this one iwth cost 1)
+pub fn astar_weighted<N, T, I>(
+    start: N,
+    mut neighbors: impl FnMut(&N) -> I,
+    mut visit: impl FnMut(&N, usize) -> ControlFlow<T>,
+    mut heuristic: impl FnMut(&N) -> usize,
+) -> Option<T>
+where
+    N: Eq + Hash + Clone + Ord,
+    I: IntoIterator<Item = (N, usize)>,
+{
+    let mut q = BinaryHeap::new();
+    let mut dist = HashMap::new();
+
+    q.push(Reverse((heuristic(&start), Reverse(0usize), start.clone())));
+    dist.insert(start, 0usize);
+
+    while let Some(Reverse((_, Reverse(cost), node))) = q.pop() {
+        if cost > dist[&node] {
+            continue;
+        }
+
+        match visit(&node, cost) {
+            ControlFlow::Break(result) => return Some(result),
+            ControlFlow::Continue(()) => {
+                for (neighbor, edge_cost) in neighbors(&node) {
+                    let new_cost = cost + edge_cost;
+
+                    if new_cost < *dist.get(&neighbor).unwrap_or(&usize::MAX) {
+                        dist.insert(neighbor.clone(), new_cost);
+                        let priority = new_cost + heuristic(&neighbor);
+                        q.push(Reverse((priority, Reverse(new_cost), neighbor)));
+                    }
+                }
+            }
+        }
+    }
+    None
+}
