@@ -231,7 +231,29 @@ pub fn part1(s: &str) -> String {
     for room in rooms.values_mut() {
         println!("{room:?}");
     }
-    return format!("Part 1: {}", 19472200);
+
+    for _ in 0..8 {
+        let mut next = HashMap::new();
+        for (name, room) in &rooms {
+            let mut dists = HashMap::new();
+            for start in DIRS {
+                for stop in DIRS {
+                    if start == stop {
+                        continue;
+                    }
+
+                    if let Some(d) = r_dist(&rooms, room, start, stop) {
+                        dists.insert( (start, stop), d);
+                    }
+                }
+            }
+            next.insert(*name, dists);
+        }
+        for (name, dists) in next {
+            rooms.get_mut(name).unwrap().dists = dists;
+        }
+    }
+    return format!("Part 1: {}", r_dist(&rooms, &rooms["T"], Exit::Right, Exit::Left).unwrap());
 }
 
 pub fn part2(_: &str) -> String {
@@ -310,7 +332,7 @@ mod tests {
         assert_eq!(r_dist(&rooms, &rooms["T"], Exit::Left, Exit::Right), Some(40));
         assert_eq!(r_dist(&rooms, &rooms["t"], Exit::Left, Exit::Bottom), Some(24));
         assert_eq!(r_dist(&rooms, &rooms["9"], Exit::Left, Exit::Right), None);
-        assert_eq!(part1(EX), "Part 1: 0");
+        assert_eq!(part1(EX), "Part 1: 19472200");
     }
 
     #[test]
