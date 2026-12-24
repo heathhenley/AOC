@@ -1,12 +1,28 @@
-use crate::days::day12::ReadState::Mundane;
+use std::{
+    collections::HashMap,
+    ops::ControlFlow::{Break, Continue},
+};
+
+use crate::util;
 
 type Grid = Vec<Vec<char>>;
+type Pos = (usize, usize);
+
+#[derive(Debug, Clone, Eq, Hash, PartialEq, PartialOrd)]
+enum Exit {
+    Left,
+    Top,
+    Right,
+    Bottom,
+}
 
 #[derive(Debug, Clone)]
 struct Room<'a> {
     name: &'a str,
     recursive: Grid,
     mundane: Grid,
+    // shortest dist between each mundane exit
+    dists: HashMap<(Exit, Exit), usize>,
 }
 
 #[derive(Debug, Copy, Clone, PartialEq)]
@@ -17,7 +33,7 @@ enum ReadState {
     Unknown,
 }
 
-fn to_grids(s: &str) -> Vec<Room> {
+fn to_grids<'a>(s: &'a str) -> Vec<Room<'a>> {
     let mut state = ReadState::Unknown;
     let mut name = "";
     let mut recursive = Vec::new();
@@ -56,6 +72,7 @@ fn to_grids(s: &str) -> Vec<Room> {
                 name,
                 recursive: recursive.clone(),
                 mundane: mundane.clone(),
+                dists: HashMap::new(),
             });
             continue;
         }
@@ -75,6 +92,20 @@ fn to_grids(s: &str) -> Vec<Room> {
     rooms
 }
 
+fn exit_coords(g: &Grid, e: &Exit) -> Pos {
+    let n = g.len();
+    let m = g[0].len();
+    let half_row = n / 2;
+    let half_col = m / 2;
+    match e {
+        Exit::Top => (0, half_col),
+        Exit::Left => (half_row, 0),
+        Exit::Bottom => (n - 1, half_col),
+        Exit::Right => (half_row, m - 1),
+    }
+}
+
+const DIRS: [Exit; 4] = [Exit::Top, Exit::Right, Exit::Bottom, Exit::Left];
 pub fn part1(s: &str) -> String {
     // So this is quite not a softball last problem...
     // So far thinking:
@@ -85,8 +116,40 @@ pub fn part1(s: &str) -> String {
     // - Still need to figure out how to go back again, but I think same idea? Don't see
     //   the actual way to impl it yet but maybe the depth=1 version will help
 
-    let rooms = to_grids(s);
-    for room in rooms {
+    // bfs between all pairs in mundane mode for each template and store in dists map
+    let mut rooms = to_grids(s);
+    for room in rooms.as_mut_slice() {
+        let (n, m) = (room.mundane.len(), room.mundane[0].len());
+
+        let neighbors = |&(r, c): &Pos| -> Vec<Pos> {
+            [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                .iter()
+                .filter_map(|&(dr, dc)| {
+                    let nr = r.checked_add_signed(dr)?;
+                    let nc = c.checked_add_signed(dc)?;
+                    (nr < n && nc < m && room.mundane[nr][nc] == '.').then_some((nr, nc))
+                })
+                .collect()
+        };
+
+        for start in &DIRS {
+            for stop in &DIRS {
+                if start == stop {
+                    continue;
+                }
+                let start_pos = exit_coords(&room.mundane, start);
+                let stop_pos = exit_coords(&room.mundane, stop);
+                if let Some(dist) = util::search::bfs(start_pos, neighbors, |pos, dist| {
+                    if *pos == stop_pos {
+                        return Break(dist);
+                    }
+                    Continue(())
+                }) {
+                    room.dists.insert((start.clone(), stop.clone()), dist);
+                }
+            }
+        }
+
         println!("{room:?}");
     }
 
