@@ -68,12 +68,15 @@ fn to_grids<'a>(s: &'a str) -> HashMap<&str, Room<'a>> {
 
         if line.is_empty() && state == ReadState::Mundane {
             state = ReadState::Unknown;
-            rooms.insert(name, Room {
+            rooms.insert(
                 name,
-                recursive: recursive.clone(),
-                mundane: mundane.clone(),
-                dists: HashMap::new(),
-            });
+                Room {
+                    name,
+                    recursive: recursive.clone(),
+                    mundane: mundane.clone(),
+                    dists: HashMap::new(),
+                },
+            );
             continue;
         };
 
@@ -125,21 +128,63 @@ fn flip(e: &Exit) -> Exit {
     }
 }
 
-pub fn part1(s: &str) -> String {
-    // So this is quite not a softball last problem...
-    // So far thinking:
-    // - Try to solve the simple 1 recursive mode case, then expand
-    // - Compute the costs to cross from left to all the other exits for each
-    //   template and save it
-    // - Then that becomes the cost on the edge between those two in recursive mode
-    // - Still need to figure out how to go back again, but I think same idea? Don't see
-    //   the actual way to impl it yet but maybe the depth=1 version will help
+fn r_dist(rooms: &HashMap<&str, Room>, room: &Room, start: Exit, stop: Exit) -> Option<usize> {
+    type State = (Pos, Exit); // where we are
+    // we know the cost to get to any neighbor from the bfs dist...
+    // need a dijkstra impl though..
+    let n = room.recursive.len();
+    let m = room.recursive[0].len();
 
-    // bfs between all pairs in mundane mode for each template and store in dists map
+    let start_pos = exit_coords(&room.recursive, &start);
+    let stop_pos = exit_coords(&room.recursive, &stop);
+    let start_state = (start_pos, start);
+    let stop_state = (stop_pos, stop);
+    
+    // neighbors
+    let neighbors = |&((r, c), from): &State| -> Vec<(State, usize)> {
+        let mut results = Vec::new();
+        let room = &rooms[room.recursive[r][c].to_string().as_str()];
+        for to in DIRS {
+            if to == from {
+                continue;
+            }
+            // stay in the same room, but change doors
+            if let Some(&cost) = room.dists.get(&(from, to)) {
+                results.push((((r, c), to), cost));
+            }
+        }
+        // move room to adjacent door only
+        let to = flip(&from); // eg we are on right, opposite is left
+        let (dr, dc) = to_offset(&from);
+        let nr = r.checked_add_signed(dr);
+        let nc = c.checked_add_signed(dc);
+        match (nr, nc) {
+            (Some(nr), Some(nc)) => {
+                if nr < n && nc < m {
+                    results.push((((nr, nc), to), 1usize))
+                }
+            }
+            _ => (),
+        }
+        results
+    };
+
+    let visit = |s: &State, d| {
+        if *s == stop_state {
+            return Break(d);
+        }
+        Continue(())
+    };
+    //
+    // dijkstra
+    util::search::astar_weighted(start_state, neighbors, visit, |_| 0)
+}
+
+fn init_rooms(s: &str) -> HashMap<&str, Room> {
     let mut rooms = to_grids(s);
     for room in rooms.values_mut() {
         let (n, m) = (room.mundane.len(), room.mundane[0].len());
-
+    
         let neighbors = |&(r, c): &Pos| -> Vec<Pos> {
             [(1, 0), (-1, 0), (0, 1), (0, -1)]
                 .iter()
@@ -150,7 +195,7 @@ pub fn part1(s: &str) -> String {
                 })
                 .collect()
         };
-
+    
         for start in &DIRS {
             for stop in &DIRS {
                 if start == stop {
@@ -168,64 +213,24 @@ pub fn part1(s: &str) -> String {
                 }
             }
         }
+    
+    }
+    rooms
+}
 
+pub fn part1(s: &str) -> String {
+    // So this is quite not a softball last problem...
+    // So far thinking:
+    // - Try to solve the simple 1 recursive mode case, then expand
+    // - Compute the costs to cross from left to all the other exits for each
+    //   template and save it
+    // - Then that becomes the cost on the edge between those two in recursive mode
+    // - Still need to figure out how to go back again, but I think same idea? Don't see
+    //   the actual way to impl it yet but maybe the depth=1 version will help
+    let mut rooms = init_rooms(s);
+    for room in rooms.values_mut() {
         println!("{room:?}");
     }
-
-    // Temp - try just one level, starting with one T in recursive mode...
-    // we are at any left end room in T (recursive) (row, col, Exit::Left), how can we get to any
-    // right end room in T (recursive)?
-    type State = (Pos, Exit); // where we are
-    // we know the cost to get to any neighbor from the bfs dist...
-    // need a dijkstra impl though..
-    let room = &rooms["T"];
-    let n = room.recursive.len();
-    let m = room.recursive[0].len();
-    // we can start anywhere on the left (0:n, 0), find best
-    let mut best = usize::MAX;
-
-    for i in 0..n {
-        let start = ((i, 0), Exit::Left);
-        // neighbors
-        let neighbors = |&((r, c), from): &State| -> Vec<(State, usize)> {
-            let mut results = Vec::new();
-            let room = &rooms[room.recursive[r][c].to_string().as_str()];
-            for to in DIRS {
-                if to == from {
-                    continue;
-                }
-                // stay in the same room, but change doors
-                if let Some(&cost) = room.dists.get(&(from, to)) {
-                    results.push((((r, c), to), cost));
-                }              
-            } 
-            // move room to adjacent door only
-            let to = flip(&from); // eg we are on right, opposite is left
-            let (dr, dc) = to_offset(&from);
-            let nr = r.checked_add_signed(dr);
-            let nc = c.checked_add_signed(dc);
-            match (nr, nc) {
-                (Some(nr), Some(nc)) => results.push((((nr, nc), to), 1usize)),
-                _ => ()
-            }
-            results
-        };
-
-        let visit = |&((_, c), e): &State, d| {
-            if c == m - 1 && e == Exit::Right {
-                return Break(d);
-            }
-            Continue(())
-        };
-        //
-        // dijstra
-        if let Some(dist) = util::search::astar_weighted(start, neighbors, visit, |_| 0) {
-            best = best.min(dist);
-        }
-    }
-
-    println!("Best (T, wip test): {best}");
-
     return format!("Part 1: {}", 19472200);
 }
 
@@ -301,6 +306,10 @@ mod tests {
     fn p1_ex1() {
         assert_eq!(to_grids(EX).len(), 4);
         assert_eq!(to_grids(EX)["2"].mundane.len(), 5);
+        let rooms = init_rooms(EX);
+        assert_eq!(r_dist(&rooms, &rooms["T"], Exit::Left, Exit::Right), Some(40));
+        assert_eq!(r_dist(&rooms, &rooms["t"], Exit::Left, Exit::Bottom), Some(24));
+        assert_eq!(r_dist(&rooms, &rooms["9"], Exit::Left, Exit::Right), None);
         assert_eq!(part1(EX), "Part 1: 0");
     }
 
