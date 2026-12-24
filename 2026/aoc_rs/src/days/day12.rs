@@ -219,14 +219,6 @@ fn init_rooms(s: &str) -> HashMap<&str, Room> {
 }
 
 pub fn part1(s: &str) -> String {
-    // So this is quite not a softball last problem...
-    // So far thinking:
-    // - Try to solve the simple 1 recursive mode case, then expand
-    // - Compute the costs to cross from left to all the other exits for each
-    //   template and save it
-    // - Then that becomes the cost on the edge between those two in recursive mode
-    // - Still need to figure out how to go back again, but I think same idea? Don't see
-    //   the actual way to impl it yet but maybe the depth=1 version will help
     let mut rooms = init_rooms(s);
 
     for _ in 0..8 {
