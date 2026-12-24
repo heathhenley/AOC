@@ -228,9 +228,6 @@ pub fn part1(s: &str) -> String {
     // - Still need to figure out how to go back again, but I think same idea? Don't see
     //   the actual way to impl it yet but maybe the depth=1 version will help
     let mut rooms = init_rooms(s);
-    for room in rooms.values_mut() {
-        println!("{room:?}");
-    }
 
     for _ in 0..8 {
         let mut next = HashMap::new();
